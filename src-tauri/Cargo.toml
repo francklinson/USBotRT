@@ -1,0 +1,61 @@
+[package]
+name = "usbotrt"
+version = "0.1.0"
+edition = "2021"
+description = "USB Audio Monitor — capture USB bus-level audio data via USBPcap"
+authors = ["USBotRT"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+embed-resource = "3.0"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# USB device enumeration
+rusb = "0.9"
+
+# Packet capture (USBPcap via libpcap API)
+pcap = "2.0"
+
+# Audio export
+hound = "3.5"
+
+# Lock-free ring buffer for audio data
+ringbuf = "0.4"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Error handling
+thiserror = "1"
+anyhow = "1"
+
+# Windows registry (USBPcap detection)
+winreg = "0.52"
+
+# Windows API
+windows = { version = "0.58", features = [
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+] }
+
+# Date/time
+chrono = "0.4"
+
+# Open URLs/files in default application
+open = "5"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
