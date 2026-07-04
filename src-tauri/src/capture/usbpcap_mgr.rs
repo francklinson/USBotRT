@@ -6,6 +6,8 @@ pub struct DependencyStatus {
     pub usbpcap_installed: bool,
     pub npcap_installed: bool,
     pub usbpcap_interfaces: Vec<String>,
+    /// Human-readable error from the last interface enumeration attempt, if any.
+    pub interface_error: Option<String>,
 }
 
 /// Check if USBPcap driver is installed on the system
@@ -71,9 +73,37 @@ pub fn check_npcap_installed() -> bool {
 pub fn check_all_dependencies() -> DependencyStatus {
     let usbpcap_installed = check_usbpcap_installed();
     let npcap_installed = check_npcap_installed();
+
+    // Always try to list interfaces when both dependencies are present.
+    // If listing fails, preserve the message so the UI can surface it.
+    let mut interface_error = None;
     let usbpcap_interfaces = if usbpcap_installed && npcap_installed {
-        list_usbpcap_interfaces().unwrap_or_default()
+        match list_usbpcap_interfaces() {
+            Ok(ifaces) => {
+                // If we had to fall back to raw \\.\USBPcapN names, warn the user
+                // that Npcap did not enumerate the interfaces normally.
+                if ifaces.iter().any(|n| n.starts_with(r"\\.\USBPcap")) {
+                    interface_error = Some(format!(
+                        "Npcap 未将 USBPcap 枚举为抓包接口，将尝试直接使用 {}。\
+                         若抓包失败，请重新安装 Npcap 并勾选 \"WinPcap API-compatible Mode\"。",
+                        ifaces.join(", ")
+                    ));
+                }
+                ifaces
+            }
+            Err(e) => {
+                let msg = format!("{}", e);
+                tracing::error!("Failed to list USBPcap interfaces: {}", msg);
+                interface_error = Some(msg);
+                Vec::new()
+            }
+        }
     } else {
+        tracing::warn!(
+            "Skipping interface list: usbpcap_installed={}, npcap_installed={}",
+            usbpcap_installed,
+            npcap_installed
+        );
         Vec::new()
     };
 
@@ -81,6 +111,7 @@ pub fn check_all_dependencies() -> DependencyStatus {
         usbpcap_installed,
         npcap_installed,
         usbpcap_interfaces,
+        interface_error,
     }
 }
 
@@ -158,22 +189,85 @@ fn check_registry_winpcap() -> Result<bool, anyhow::Error> {
     Ok(false)
 }
 
-/// List available USBPcap capture interfaces
+/// List available USBPcap capture interfaces.
+///
+/// USBPcap interfaces may be reported by Npcap with a generic `\Device\NPF_{GUID}`
+/// name and a description such as "USBPcap1". We therefore match against both the
+/// device name and its description.
 pub fn list_usbpcap_interfaces() -> Result<Vec<String>, anyhow::Error> {
     use pcap::Device;
 
-    let devices = Device::list()?;
-    let usbpcap_devices: Vec<String> = devices
+    let all_devices = Device::list().map_err(|e| {
+        anyhow::anyhow!(
+            "无法获取网络设备列表: {}. 请确认已安装 Npcap (https://npcap.com/#download)，
+            安装时勾选 \"WinPcap API-compatible Mode\"。",
+            e
+        )
+    })?;
+
+    let total = all_devices.len();
+
+    // Log all devices for debugging
+    for d in &all_devices {
+        info!("  pcap device: name={} desc={:?}", d.name, d.desc);
+    }
+
+    let usbpcap_devices: Vec<String> = all_devices
         .into_iter()
-        .filter(|d| d.name.contains("USBPcap") || d.name.contains("usbpcap"))
+        .filter(|d| is_usbpcap_device(d))
         .map(|d| d.name)
         .collect();
 
-    info!("Found {} USBPcap interfaces", usbpcap_devices.len());
+    info!(
+        "Found {} USBPcap interfaces out of {} total devices",
+        usbpcap_devices.len(),
+        total
+    );
+
+    // If pcap didn't report any USBPcap interfaces, the driver might still be
+    // present but not enumerated by Npcap (e.g. incompatible mode). Probe the
+    // raw device objects and fall back to opening them by name. This works when
+    // Npcap is installed but only fails to enumerate USBPcap in Device::list().
+    if usbpcap_devices.is_empty() {
+        let raw = probe_usbpcap_raw_devices();
+        if !raw.is_empty() {
+            info!(
+                "Npcap did not enumerate USBPcap; falling back to raw device names: {:?}",
+                raw
+            );
+            return Ok(raw);
+        }
+    }
+
     Ok(usbpcap_devices)
 }
 
+/// Returns true when a pcap device is a USBPcap interface.
+fn is_usbpcap_device(d: &pcap::Device) -> bool {
+    let name_hit = d.name.to_lowercase().contains("usbpcap");
+    let desc_hit = d
+        .desc
+        .as_ref()
+        .map(|s| s.to_lowercase().contains("usbpcap"))
+        .unwrap_or(false);
+    name_hit || desc_hit
+}
+
+/// Probe for the raw USBPcap device objects (\\.\USBPcapN).
+/// This does not require Npcap, only that the USBPcap driver is loaded.
+pub fn probe_usbpcap_raw_devices() -> Vec<String> {
+    let mut found = Vec::new();
+    for i in 1..=16 {
+        let path = format!(r"\\.\USBPcap{}", i);
+        if std::fs::OpenOptions::new().read(true).open(&path).is_ok() {
+            found.push(path);
+        }
+    }
+    found
+}
+
 /// Get the display name for a USBPcap interface
+#[allow(dead_code)]
 pub fn usbpcap_interface_display(name: &str) -> String {
     if let Some(num) = name.rsplit(|c: char| !c.is_ascii_digit()).next() {
         format!("USBPcap {} (Root Hub {})", num, num)

@@ -29,12 +29,14 @@ pub struct UsbAudioDevice {
 }
 
 impl UsbAudioDevice {
+    #[allow(dead_code)]
     pub fn display_name(&self) -> String {
         let product = self.product.as_deref().unwrap_or("Unknown Device");
         let manufacturer = self.manufacturer.as_deref().unwrap_or("Unknown Vendor");
         format!("{} ({})", product, manufacturer)
     }
 
+    #[allow(dead_code)]
     pub fn identifier(&self) -> String {
         format!("BUS{:02}_DEV{:02}", self.bus_number, self.device_address)
     }

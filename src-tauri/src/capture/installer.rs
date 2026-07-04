@@ -1,3 +1,6 @@
+// Installer helpers are reserved for a future settings UI.
+#![allow(dead_code)]
+
 use std::path::PathBuf;
 use std::process::Command;
 use tracing::{info, error};

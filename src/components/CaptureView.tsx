@@ -1,12 +1,14 @@
 import PacketInspector from "./PacketInspector";
+import type { PacketSummary } from "../App";
 
 interface Props {
   isCapturing: boolean;
   packetCount: number;
   byteCount: number;
+  recentPackets: PacketSummary[];
 }
 
-export default function CaptureView({ isCapturing, packetCount, byteCount }: Props) {
+export default function CaptureView({ isCapturing, packetCount, byteCount, recentPackets }: Props) {
   const dataMB = (byteCount / (1024 * 1024)).toFixed(2);
 
   return (
@@ -16,10 +18,15 @@ export default function CaptureView({ isCapturing, packetCount, byteCount }: Pro
           <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
             抓包日志
           </h2>
-          {isCapturing && (
+          {isCapturing ? (
             <span className="text-xs text-green-400 flex items-center gap-1">
               <span className="w-2 h-2 bg-green-500 rounded-full pulse-recording" />
               采集中
+            </span>
+          ) : (
+            <span className="text-xs text-gray-500 flex items-center gap-1">
+              <span className="w-2 h-2 bg-gray-500 rounded-full" />
+              已停止
             </span>
           )}
         </div>
@@ -33,7 +40,7 @@ export default function CaptureView({ isCapturing, packetCount, byteCount }: Pro
         </div>
       </div>
 
-      <PacketInspector isCapturing={isCapturing} />
+      <PacketInspector isCapturing={isCapturing} packets={recentPackets} />
     </main>
   );
 }

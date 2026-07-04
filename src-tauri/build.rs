@@ -33,8 +33,24 @@ fn main() {
         println!("cargo:rerun-if-changed=assets/");
     }
 
-    tauri_build::build();
-    // Note: Windows admin manifest is handled by Tauri's app manifest.
-    // If requireAdministrator is needed, add it via tauri.conf.json → app → windows → ...
-    // or use a separate .manifest file approach.
+    // Provide a custom Windows manifest that requests Administrator privileges.
+    // This replaces Tauri's default manifest, so there is no duplicate resource.
+    #[cfg(target_os = "windows")]
+    {
+        use tauri_build::WindowsAttributes;
+
+        let manifest_src = std::path::Path::new("assets/app.manifest");
+        let manifest = std::fs::read_to_string(manifest_src)
+            .expect("failed to read assets/app.manifest");
+
+        let windows = WindowsAttributes::new().app_manifest(&manifest);
+        tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))
+            .expect("failed to run tauri build");
+        println!("cargo:rerun-if-changed={}", manifest_src.display());
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        tauri_build::build();
+    }
 }

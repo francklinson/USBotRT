@@ -1,5 +1,5 @@
 use rusb::{Context, Device, UsbContext};
-use tracing::{info, warn};
+use tracing::info;
 
 use super::model::{AudioFormat, AudioFormatType, UsbAudioDevice};
 
@@ -9,9 +9,11 @@ const USB_CLASS_MISC: u8 = 0xEF;
 
 // USB Audio Class descriptor types
 const CS_INTERFACE: u8 = 0x24;
+#[allow(dead_code)]
 const CS_ENDPOINT: u8 = 0x25;
 
 // Audio Interface Subclass codes
+#[allow(dead_code)]
 const AUDIO_SUBCLASS_UNDEFINED: u8 = 0x00;
 const AUDIO_SUBCLASS_AUDIOCONTROL: u8 = 0x01;
 const AUDIO_SUBCLASS_AUDIOSTREAMING: u8 = 0x02;
@@ -20,9 +22,11 @@ const AUDIO_SUBCLASS_AUDIOSTREAMING: u8 = 0x02;
 const AC_HEADER: u8 = 0x01;
 const AC_INPUT_TERMINAL: u8 = 0x02;
 const AC_OUTPUT_TERMINAL: u8 = 0x03;
+#[allow(dead_code)]
 const AC_FEATURE_UNIT: u8 = 0x06;
 
 // UAC descriptor subtypes for AudioStreaming
+#[allow(dead_code)]
 const AS_GENERAL: u8 = 0x01;
 const AS_FORMAT_TYPE: u8 = 0x02;
 

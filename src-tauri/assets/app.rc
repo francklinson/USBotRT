@@ -1,5 +1,2 @@
-#define APP_ICON 1
-APP_ICON ICON "icon.ico"
-
 #define RT_MANIFEST 24
 1 RT_MANIFEST "app.manifest"

@@ -1,3 +1,6 @@
+// Several packet fields and helpers are reserved for future parsing features.
+#![allow(dead_code)]
+
 /// USBPcap link-layer type registered with tcpdump
 pub const DLT_USBPCAP: i32 = 249;
 
@@ -122,9 +125,14 @@ pub struct UsbpcapPacket {
 }
 
 impl UsbpcapPacket {
-    /// Get the transfer type of this packet
+    /// Get the URB function code of this packet
     pub fn urb_function(&self) -> Option<UrbFunction> {
         UrbFunction::from_u16(self.base.function)
+    }
+
+    /// Get the transfer type of this packet (from the `transfer` field)
+    pub fn transfer_type(&self) -> Option<UrbFunction> {
+        UrbFunction::from_u16(self.base.transfer as u16)
     }
 
     /// Get the direction of this packet
@@ -134,7 +142,7 @@ impl UsbpcapPacket {
 
     /// Check if this is an isochronous packet (audio data)
     pub fn is_isochronous(&self) -> bool {
-        self.urb_function() == Some(UrbFunction::Isochronous)
+        self.transfer_type() == Some(UrbFunction::Isochronous)
     }
 
     /// Check if this is an audio input packet (device → host, isochronous)
@@ -186,18 +194,18 @@ pub fn parse_usbpcap_packet(raw_data: &[u8]) -> Result<UsbpcapPacket, ParseError
     let mut control: Option<UsbpcapControlHeader> = None;
     let mut isoch: Option<UsbpcapIsoHeader> = None;
 
-    let urb_func = UrbFunction::from_u16(function);
+    // The `transfer` field (offset 22) determines the transfer type and
+    // thus the transfer-specific header layout, not the `function` field.
+    let transfer_type = UrbFunction::from_u16(transfer as u16);
 
     // Parse transfer-specific extensions
-    match urb_func {
+    match transfer_type {
         Some(UrbFunction::Control) => {
             if raw_data.len() > offset {
                 control = Some(UsbpcapControlHeader {
                     stage: ControlStage::from_u8(raw_data[offset])
                         .unwrap_or(ControlStage::Complete),
                 });
-                // Advance past the 1-byte control extension header
-                offset += 1;
             }
         }
         Some(UrbFunction::Isochronous) => {

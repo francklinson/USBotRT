@@ -6,6 +6,7 @@ interface Props {
   byteCount: number;
   deviceCount: number;
   deps: DependencyStatus;
+  isAdmin: boolean;
   onOpenSetup: () => void;
 }
 
@@ -15,6 +16,7 @@ export default function StatusBar({
   byteCount,
   deviceCount,
   deps,
+  isAdmin,
   onOpenSetup,
 }: Props) {
   const dataStr =
@@ -50,6 +52,9 @@ export default function StatusBar({
       )}
 
       <div className="ml-auto flex items-center gap-3">
+        {!isAdmin && (
+          <span className="text-red-400 font-medium">⚠ 非管理员模式</span>
+        )}
         <span>设备: {deviceCount}</span>
         <span className="text-gray-700">│</span>
         <span>v0.1.0</span>
